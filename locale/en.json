@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Progress console",
+    "description": "Adds a Progress entry to the sidebar: a live console where the model reports beats with the progress tool — multi-goal tracks, subagent attribution, and a mind-map view with typed relations — and you can steer the session from the panel.",
+    "detail": "docs/DETAIL.md"
+  }
+}

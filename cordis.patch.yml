@@ -1,0 +1,4 @@
+- insert:
+    - id: progress-console
+      name: '@local/progress-console'
+      config: {}

@@ -1,0 +1,18 @@
+# Dependencies (the bundle is link-installed; peers resolve from the host)
+node_modules/
+
+# Logs and runtime artifacts
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# Packages and coverage
+*.tgz
+coverage/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Consola de progreso",
+    "description": "Añade una entrada Progreso en la barra lateral: una consola en vivo donde el modelo informa los hitos con la herramienta de progreso —pistas multi-objetivo, atribución de subagentes y una vista de mapa mental con relaciones tipadas— y puedes dirigir la sesión desde el panel.",
+    "detail": "docs/DETAIL.md"
+  }
+}
