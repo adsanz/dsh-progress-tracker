@@ -14,10 +14,11 @@ import { z as zod } from 'zod'
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import { randomUUID } from 'node:crypto'
 
-export const inject = ['tools', 'webServer', 'connection', 'systemPrompt', 'storageDomain', 'subagents']
+export const inject = ['tools', 'webServer', 'systemPrompt', 'storageDomain', 'subagents']
 
 const STATE_PATH = '/progress-console/state'
 const RESET_PATH = '/progress-console/reset'
+const SESSIONS_PATH = '/progress-console/sessions'
 const MAX_BODY_BYTES = 4 * 1024
 const STATUS_VALUES = ['working', 'blocked', 'done']
 const ACTION_VALUES = ['update', 'reset']
@@ -30,6 +31,7 @@ export const Config = z.object({
   beatCap: z.number().step(1).min(1).max(200).default(60),
   maxTrackedSessions: z.number().step(1).min(1).max(1024).default(64),
   maxTracksPerSession: z.number().step(1).min(1).max(32).default(8),
+  maxListedSessions: z.number().step(1).min(1).max(100).default(24),
 })
 
 const TOOL_DESCRIPTION =
@@ -41,7 +43,9 @@ const TOOL_DESCRIPTION =
   + 'track starts a new track; omit it to update the current (most recent) '
   + 'one, or target a track with `track`. status \'blocked\' asks the user to '
   + "steer; 'done' closes the track. Subagent reports land in the parent "
-  + "session's console, attributed to the subagent."
+  + "session's console, attributed to the subagent. When a beat explains, "
+  + 'contradicts, blocks, or continues an earlier beat or goal, declare the '
+  + 'link with `relations` so the mind map shows it.'
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -66,8 +70,9 @@ const PROGRESS_DIRECTIVE =
   + 'it comprehensive with frequent, cheap `progress` calls: a short phrase '
   + 'each time you start investigating, discover, pivot, or finish. A new '
   + '`title` starts a new track; subagent reports are attributed automatically. '
-  + 'Use `relations` to explain how beats and goals connect — the mind map '
-  + 'draws the edges.'
+  + 'Declare `relations` whenever the connection matters — a beat caused, '
+  + 'contradicts, blocks, or continues an earlier one, or two goals share a '
+  + 'root cause — the mind map draws the edges.'
 
 /** Durable record schemas; the domain validates every read and write. */
 const beatRecord = zod.object({
@@ -165,6 +170,32 @@ function cleanPercent(value) {
  * `sink` (optional) receives durable-write intents: `save(sessionId, state)`
  * after each mutation and `drop(sessionId)` when a console leaves memory.
  */
+/**
+ * Compact per-session summary for the client's cross-session list: track
+ * headlines plus the newest beat of each, sorted by nothing — the route
+ * orders by `lastActivity`. Works for live state and raw records alike.
+ */
+function buildSummary(sessionId, tracks) {
+  const summarized = tracks.map(track => {
+    const latest = track.beats[0] ?? null
+    return {
+      id: track.id,
+      title: track.title ?? null,
+      status: track.status ?? 'working',
+      updatedAt: track.updatedAt ?? 0,
+      beatCount: Array.isArray(track.beats) ? track.beats.length : 0,
+      latest: latest === null ? null : {
+        phase: latest.phase ?? null,
+        at: latest.at ?? 0,
+        status: latest.status ?? 'working',
+        agent: latest.agent ?? null,
+      },
+    }
+  })
+  const lastActivity = summarized.reduce((max, track) => Math.max(max, track.updatedAt), 0)
+  return { sessionId, tracks: summarized, lastActivity }
+}
+
 function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
   const states = new Map()
   const now = () => Date.now()
@@ -499,7 +530,19 @@ function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
     evict()
   }
 
-  return { update, addAttributedBeat, dropTrack, clear, view, drop, hydrate, trim }
+  function summarize(sessionId) {
+    const state = states.get(sessionId)
+    return state === undefined ? null : buildSummary(sessionId, state.tracks)
+  }
+
+  /** Summary of a raw record (any compatible version); flat v1/v2 records
+   *  count as a single unnamed track. */
+  function summarizeRecord(sessionId, record) {
+    const tracks = Array.isArray(record.tracks) ? record.tracks : [record]
+    return buildSummary(sessionId, tracks)
+  }
+
+  return { update, addAttributedBeat, dropTrack, clear, view, drop, hydrate, trim, summarize, summarizeRecord }
 }
 
 function sendJson(res, status, payload) {
@@ -535,6 +578,7 @@ export async function apply(ctx, config) {
   const beatCap = config.beatCap ?? 60
   const maxTrackedSessions = config.maxTrackedSessions ?? 64
   const maxTracks = config.maxTracksPerSession ?? 8
+  const maxListedSessions = config.maxListedSessions ?? 24
 
   // Durable store: one record per session in the progress_console domain.
   const domain = await ctx.storageDomain.open(progressConsoleDomain)
@@ -623,7 +667,7 @@ export async function apply(ctx, config) {
       },
       relations: {
         type: 'array',
-        description: 'Explain how this report relates to other beats or goals, so the user\'s mind map shows the connections. Each entry {to, type, note?}: `to` is a beat id (returned by earlier progress calls as beatId) or a goal title; `type` is the kind of relationship. Entries that cannot be resolved are dropped and reported in the result.',
+        description: 'Declare whenever a beat builds on, contradicts, blocks, or supersedes an earlier one, or two goals share a root cause — do not wait to be asked. Each entry {to, type, note?}: `to` is a beat id (returned by earlier progress calls as beatId) or a goal title; `type` is the kind of relationship. Entries that cannot be resolved are dropped and reported in the result.',
         items: {
           type: 'object',
           additionalProperties: false,
@@ -690,12 +734,10 @@ export async function apply(ctx, config) {
     kind: 'exact',
     path: STATE_PATH,
     handler: (req, res) => {
-      const rejection = ctx.connection.requestRejection(req)
-      if (rejection !== undefined) {
-        res.statusCode = rejection
-        res.end()
-        return
-      }
+      // No manual auth gate: since DSH 0.3.0 the webserver enforces route
+      // authentication itself (`auth` defaults to required; anonymous
+      // requests are refused before the handler runs, and the admitted Peer
+      // arrives as the handler's third argument).
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         sendMethodNotAllowed(res, 'GET')
         return
@@ -711,14 +753,35 @@ export async function apply(ctx, config) {
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
-    path: RESET_PATH,
-    handler: async (req, res) => {
-      const rejection = ctx.connection.requestRejection(req)
-      if (rejection !== undefined) {
-        res.statusCode = rejection
-        res.end()
+    path: SESSIONS_PATH,
+    handler: (req, res) => {
+      // No manual auth gate: since DSH 0.3.0 the webserver enforces route
+      // authentication itself (`auth` defaults to required; anonymous
+      // requests are refused before the handler runs, and the admitted Peer
+      // arrives as the handler's third argument).
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendMethodNotAllowed(res, 'GET')
         return
       }
+      // Disk is the source of truth (the LRU may have evicted idle consoles
+      // from memory); live state wins where both exist, being fresher.
+      const rows = new Map()
+      for (const [sessionId, record] of table.entries()) {
+        rows.set(sessionId, store.summarize(sessionId) ?? store.summarizeRecord(sessionId, record))
+      }
+      const sessions = [...rows.values()]
+        .filter(row => row.tracks.length > 0)
+        .sort((a, b) => b.lastActivity - a.lastActivity)
+        .slice(0, maxListedSessions)
+      sendJson(res, 200, { sessions, now: Date.now() })
+    },
+  }), 'progress-console: GET /progress-console/sessions')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: RESET_PATH,
+    handler: async (req, res) => {
+      // Auth gated by the webserver (see the state route's comment).
       if (req.method !== 'POST') {
         sendMethodNotAllowed(res, 'POST')
         return

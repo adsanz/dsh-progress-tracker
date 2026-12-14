@@ -11,12 +11,13 @@ A [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh-base) plugin
 - **Subagent attribution** — beats reported by subagents are aggregated into the root session's console and labeled with the subagent's name or path, so you can see who is doing what.
 - **Mind-map view** — a Beats/Map toggle switches between track cards and a deterministic SVG mind map: a spine, one node per track, a fan-out of beats per track, and **typed relation edges** between beats and goals (`related-to`, `caused-by`, `leads-to`, `blocks`, `depends-on`, `contradicts`, `part-of`), with a legend and per-type color/dash encoding.
 - **Steering** — a steer form in the panel sends a message straight into the session; Clear (two-step confirm) empties the console.
+- **Cross-session list** — a collapsible section in the panel lists every session that has a progress tracker; one click jumps straight to that session's console, no detour through the session switcher.
 - **Persistence** — consoles are stored through DSH's `storageDomain` service (JSON backend, one document per session under `~/.dsh/storages/progress_console/`), with record-schema migrations across versions 1→4.
 - **Locales** — English, Spanish, and Chinese.
 
 ## Requirements
 
-- DeepSeek Harness **0.2.2-rc.5** (peer dependencies: `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-storage-domain`, `@deepseek-ai/schemastery`, `zod`).
+- DeepSeek Harness **0.3.0-rc.2** or newer in the 0.3.x line (declared via `engines.dsh`; peer dependencies: `@deepseek-ai/dsh-tools`, `@deepseek-ai/dsh-storage-domain`, `@deepseek-ai/schemastery`, `zod`).
 - The DSH Web GUI — the panel is a web client slot.
 
 ## Install
@@ -46,12 +47,13 @@ Override in your profile's patch layer (`cordis.patch.yml`), under this bundle's
 | `beatCap` | `60` | Beats kept per track; oldest trimmed, dangling relations pruned. |
 | `maxTracksPerSession` | `8` | Tracks per console; exceeding it throws guidance instead of dropping history. |
 | `maxTrackedSessions` | `64` | LRU cap on in-memory consoles. |
+| `maxListedSessions` | `24` | Cap on the cross-session list (most recent first). |
 
 ## Architecture
 
 | File | Role |
 | --- | --- |
-| `index.js` | Host plugin: `progress` tool, HTTP routes (`/progress-console/state`, `/progress-console/reset`), system-prompt directive, `storageDomain` record schemas (v4 + migrations), LRU session state. |
+| `index.js` | Host plugin: `progress` tool, HTTP routes (`/progress-console/state`, `/progress-console/reset`, `/progress-console/sessions`), system-prompt directive, `storageDomain` record schemas (v4 + migrations), LRU session state. |
 | `client.js` | Web client: sidebar slot panel, polling, track cards, mind-map SVG with relation edges and legend, steer form. |
 | `locale/*.json` | GUI detail-page metadata (en/es/zh); the UI dictionaries live in `client.js`. |
 | `cordis.patch.yml` | The bundle's composition patch (inserts the plugin row). |

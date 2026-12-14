@@ -19,3 +19,15 @@ Progress console adds a **Progress** entry to the left sidebar. It is an operati
 - Console state is telemetry, not session log data: the `progress` tool calls remain in the transcript, while the derived console state lives in the plugin's storage domain (`progress_console`, one validated record per session) and survives Host restarts. Corrupt records are backed aside rather than breaking activation. Records from older schema generations (flat single-track consoles) are migrated on load.
 - The panel follows the session open in the conversation and shows one session's console at a time.
 - The panel refreshes on a two-second poll, so beats appear within about two seconds of a tool call.
+
+## Cross-session tracker list
+
+`GET /progress-console/sessions` returns one summary per console that still
+holds tracks: track headlines (id, title, status, beatCount, newest beat) plus
+`lastActivity`, sorted most-recent-first and capped by `maxListedSessions`
+(default 24). Disk is the source of truth — live in-memory state wins where
+both exist, being fresher — so consoles evicted from the LRU but still
+persisted still list. The client renders this as a collapsible section at the
+top of the panel; jumping to a session uses the workspace service's
+`openSession` (session navigation belongs to the view owner, not the sessions
+service).

@@ -17,6 +17,7 @@ window.__ModuleLoader__.load({
     const NS = 'progress-console'
     const STATE_PATH = '/progress-console/state'
     const RESET_PATH = '/progress-console/reset'
+    const SESSIONS_PATH = '/progress-console/sessions'
     const POLL_MS = 2000
     const STALE_MS = 45000
 
@@ -67,6 +68,11 @@ window.__ModuleLoader__.load({
         'rel.depends-on': 'depends on',
         'rel.contradicts': 'contradicts',
         'rel.part-of': 'part of',
+        'sessions.group': 'Sessions with trackers',
+        'sessions.empty': 'No sessions have progress tracks yet.',
+        'sessions.current': 'current',
+        'sessions.trackCount': '{n} tracks',
+        'sessions.jump': 'Open the progress tracker of {name}',
       },
       es: {
         panel: 'Progreso',
@@ -114,6 +120,11 @@ window.__ModuleLoader__.load({
         'rel.depends-on': 'depende de',
         'rel.contradicts': 'contradice',
         'rel.part-of': 'parte de',
+        'sessions.group': 'Sesiones con seguimiento',
+        'sessions.empty': 'Ninguna sesión tiene pistas de progreso todavía.',
+        'sessions.current': 'actual',
+        'sessions.trackCount': '{n} pistas',
+        'sessions.jump': 'Abrir el seguimiento de progreso de {name}',
       },
       zh: {
         panel: '进度',
@@ -161,6 +172,11 @@ window.__ModuleLoader__.load({
         'rel.depends-on': '依赖',
         'rel.contradicts': '矛盾',
         'rel.part-of': '属于',
+        'sessions.group': '带进度的会话',
+        'sessions.empty': '还没有会话拥有进度轨道。',
+        'sessions.current': '当前',
+        'sessions.trackCount': '{n} 条轨道',
+        'sessions.jump': '打开{name}的进度跟踪',
       },
     }
 
@@ -193,8 +209,17 @@ window.__ModuleLoader__.load({
 .pc-section { margin-top: 22px; }
 .pc-section-label { margin: 0 0 8px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
 .pc-beats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.pc-beat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 6px 2px; border-bottom: 1px solid var(--dsw-alias-border-l1); font-size: 13px; animation: pc-beat-in .25s ease-out; }
+.pc-beat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 6px 2px; border-bottom: 1px solid var(--dsw-alias-border-l1); font-size: 13px; animation: pc-beat-in .25s ease-out; transition: background .15s ease, box-shadow .15s ease; }
 .pc-beat:last-child { border-bottom: none; }
+.pc-beat-hovered { background: var(--dsw-alias-interactive-bg-hover); }
+.pc-beat-related-caused-by { box-shadow: inset 3px 0 0 0 var(--dsw-alias-brand-primary); }
+.pc-beat-related-leads-to { box-shadow: inset 3px 0 0 0 var(--dsw-alias-brand-primary); }
+.pc-beat-related-blocks { box-shadow: inset 3px 0 0 0 var(--dsw-alias-state-warn-primary); }
+.pc-beat-related-depends-on { box-shadow: inset 3px 0 0 0 var(--dsw-alias-state-idle-primary); }
+.pc-beat-related-contradicts { box-shadow: inset 3px 0 0 0 var(--dsw-alias-state-error-primary); }
+.pc-beat-related-part-of { box-shadow: inset 3px 0 0 0 var(--dsw-alias-state-success-primary); }
+.pc-beat-related-related-to { box-shadow: inset 3px 0 0 0 var(--dsw-alias-border-l2); }
+.pc-hover-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); }
 .pc-beat-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; align-self: center; background: var(--dsw-alias-state-idle-primary); }
 .pc-beat-dot-working { background: var(--dsw-alias-brand-primary); }
 .pc-beat-dot-blocked { background: var(--dsw-alias-state-warn-primary); }
@@ -250,6 +275,20 @@ window.__ModuleLoader__.load({
 .pc-legend-sample { flex: none; }
 .pc-legend-sample path { stroke-width: 2; }
 .pc-legend-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.pc-sessions { margin: 2px 0 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-1); }
+.pc-sessions-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: none; background: none; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.pc-sessions-head:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.pc-sessions-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-sessions-count { flex: none; font-size: 11px; color: var(--dsw-alias-label-secondary); border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; padding: 0 6px; }
+.pc-sessions-caret { flex: none; color: var(--dsw-alias-label-secondary); font-size: 10px; }
+.pc-sessions-empty { margin: 0; padding: 6px 10px 10px; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.pc-sessions-list { list-style: none; margin: 0; padding: 0 6px 6px; display: flex; flex-direction: column; gap: 2px; }
+.pc-session-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: none; border-radius: var(--dsw-radius-sm); background: none; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; text-align: left; }
+.pc-session-row:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.pc-session-row:disabled { cursor: default; opacity: .6; }
+.pc-session-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-session-meta { flex: none; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.pc-session-age { flex: none; font-size: 11px; color: var(--dsw-alias-label-secondary); }
 .pc-beat-relations { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 2px; }
 .pc-beat-relation { font-size: 11px; color: var(--dsw-alias-label-secondary); border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; padding: 0 6px; background: var(--dsw-alias-bg-layer-2); }
 @keyframes pc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
@@ -257,6 +296,7 @@ window.__ModuleLoader__.load({
 @keyframes pc-beat-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .pc-pill-working .pc-pill-dot, .pc-phase-dot-working, .pc-beat { animation: none; }
+  .pc-beat { transition: none; }
   /* A frozen shimmer would read as a static partial fill; hide it instead. */
   .pc-bar-shimmer { display: none; }
   .pc-bar-fill { transition: none; }
@@ -344,7 +384,7 @@ window.__ModuleLoader__.load({
 
     /** One goal: its own card with pill, phase, bar, meta, and beat feed. */
     function TrackCard(props) {
-      const { t, track, isCurrent, showStale, staleText, now, relations, labelForRef } = props
+      const { t, track, isCurrent, showStale, staleText, now, relations, labelForRef, hoveredBeatId, onHoverBeat, relatedTypes } = props
       const trackRelations = relations.filter(rel =>
         rel.from.kind === 'track' && rel.from.id === track.id)
       return h('section', { className: 'pc-track-card', 'aria-label': track.title ?? t('untitled') },
@@ -374,18 +414,31 @@ window.__ModuleLoader__.load({
         track.beats.length === 0 ? null : h('div', { className: 'pc-section' },
           h('h3', { className: 'pc-section-label' }, t('beats')),
           h('ul', { className: 'pc-beats' },
-            track.beats.map(beat => h('li', { className: 'pc-beat', key: beat.seq },
-              h('span', { className: `pc-beat-dot pc-beat-dot-${beat.status ?? 'working'}`, 'aria-hidden': true }),
-              h('span', { className: 'pc-beat-time' }, formatClock(beat.at)),
-              beat.agent ? h('span', { className: 'pc-beat-agent', title: beat.agent }, beat.agent) : null,
-              h('span', { className: 'pc-beat-phase' }, beat.phase ?? t('beatNone')),
-              beat.percent === null ? null : h('span', { className: 'pc-beat-percent' }, `${beat.percent}%`),
-              beat.note === null ? null : h('span', { className: 'pc-beat-note', title: beat.note }, beat.note),
-              h(RelationChips, {
-                t,
-                labelForRef,
-                relations: relations.filter(rel => rel.from.kind === 'beat' && rel.from.id === beat.id),
-              }))))))
+            track.beats.map(beat => {
+              // Hovering a beat lights up the beats it relates to, in the
+              // mind map's color scheme; the hovered row gets a subtle wash.
+              const classes = ['pc-beat']
+              if (hoveredBeatId === beat.id) classes.push('pc-beat-hovered')
+              const relatedType = relatedTypes.get(beat.id)
+              if (relatedType !== undefined) classes.push(`pc-beat-related-${relatedType}`)
+              return h('li', {
+                className: classes.join(' '),
+                key: beat.seq,
+                onMouseEnter: () => onHoverBeat(beat.id),
+                onMouseLeave: () => onHoverBeat(null),
+              },
+                h('span', { className: `pc-beat-dot pc-beat-dot-${beat.status ?? 'working'}`, 'aria-hidden': true }),
+                h('span', { className: 'pc-beat-time' }, formatClock(beat.at)),
+                beat.agent ? h('span', { className: 'pc-beat-agent', title: beat.agent }, beat.agent) : null,
+                h('span', { className: 'pc-beat-phase' }, beat.phase ?? t('beatNone')),
+                beat.percent === null ? null : h('span', { className: 'pc-beat-percent' }, `${beat.percent}%`),
+                beat.note === null ? null : h('span', { className: 'pc-beat-note', title: beat.note }, beat.note),
+                h(RelationChips, {
+                  t,
+                  labelForRef,
+                  relations: relations.filter(rel => rel.from.kind === 'beat' && rel.from.id === beat.id),
+                }))
+            }))))
     }
 
     /** Legend under the map: every relation type's line sample, the
@@ -501,6 +554,50 @@ window.__ModuleLoader__.load({
         }))
     }
 
+    /**
+     * Collapsible cross-session list: every session with a progress console,
+     * one click from the current panel to that session's tracker.
+     */
+    function SessionsList(props) {
+      const { t, rows, titles, currentSessionId, open, now, onToggle, onJump } = props
+      const statusOf = row => {
+        if (row.tracks.some(track => track.status === 'working')) return 'working'
+        if (row.tracks.some(track => track.status === 'blocked')) return 'blocked'
+        return 'done'
+      }
+      return h('div', { className: 'pc-sessions' },
+        h('button', {
+          type: 'button',
+          className: 'pc-sessions-head',
+          'aria-expanded': open,
+          onClick: onToggle,
+        },
+          h('span', { className: 'pc-sessions-title' }, t('sessions.group')),
+          h('span', { className: 'pc-sessions-count' }, String(rows.length)),
+          h('span', { className: 'pc-sessions-caret', 'aria-hidden': true }, open ? '▾' : '▸')),
+        open ? (rows.length === 0
+          ? h('p', { className: 'pc-sessions-empty' }, t('sessions.empty'))
+          : h('ul', { className: 'pc-sessions-list' },
+            rows.map(row => {
+              const isCurrent = row.sessionId === currentSessionId
+              const name = titles[row.sessionId] ?? row.sessionId.slice(-6)
+              return h('li', { key: row.sessionId },
+                h('button', {
+                  type: 'button',
+                  className: isCurrent ? 'pc-session-row pc-session-row-current' : 'pc-session-row',
+                  disabled: isCurrent,
+                  title: isCurrent ? name : t('sessions.jump', { name }),
+                  'aria-label': isCurrent ? name : t('sessions.jump', { name }),
+                  onClick: () => onJump(row.sessionId),
+                },
+                  h('span', { className: `pc-beat-dot pc-beat-dot-${statusOf(row)}`, 'aria-hidden': true }),
+                  h('span', { className: 'pc-session-name' }, name),
+                  h('span', { className: 'pc-session-meta' },
+                    isCurrent ? t('sessions.current') : t('sessions.trackCount', { n: row.tracks.length })),
+                  h('span', { className: 'pc-session-age' }, formatAge(t, row.lastActivity, now))))
+            }))) : null)
+    }
+
     function PanelPage(props) {
       const { t, useSessions, api } = props
       const sessionId = useSessions === undefined
@@ -519,7 +616,22 @@ window.__ModuleLoader__.load({
       const [confirmingClear, setConfirmingClear] = useState(false)
       const [notice, setNotice] = useState(null)
       const [viewMode, setViewMode] = useState('list')
+      const [sessionRows, setSessionRows] = useState([])
+      const [sessionsOpen, setSessionsOpen] = useState(false)
+      const [hoveredBeatId, setHoveredBeatId] = useState(null)
       const [, setClock] = useState(0)
+
+      // Display titles for the cross-session list, straight from the client
+      // session catalog (a fresh map per notification is fine: the panel
+      // already re-renders on its one-second clock).
+      const titles = useSessions === undefined ? {} : useSessions(state => {
+        const out = {}
+        for (const id of state.ids) {
+          const summary = state.byId[id]
+          out[id] = summary?.displayTitle ?? id.slice(-6)
+        }
+        return out
+      })
 
       // A draft typed for one session must never ride along to the next: the
       // steering box retargets silently when the conversation switches.
@@ -527,6 +639,7 @@ window.__ModuleLoader__.load({
         setDraft('')
         setNotice(null)
         setConfirmingClear(false)
+        setHoveredBeatId(null)
       }, [sessionId])
 
       useEffect(() => {
@@ -564,6 +677,28 @@ window.__ModuleLoader__.load({
         const timer = setInterval(() => setClock(value => value + 1), 1000)
         return () => clearInterval(timer)
       }, [])
+
+      // Cross-session list: own poll so a failure here never blanks the
+      // current session's tracker.
+      useEffect(() => {
+        const controller = new AbortController()
+        let active = true
+        const loadOnce = async () => {
+          try {
+            const rows = await api.listSessions(controller.signal)
+            if (active) setSessionRows(rows)
+          } catch {
+            // keep the previous rows
+          }
+        }
+        void loadOnce()
+        const timer = setInterval(() => { void loadOnce() }, POLL_MS)
+        return () => {
+          active = false
+          controller.abort()
+          clearInterval(timer)
+        }
+      }, [api])
 
       useEffect(() => {
         if (notice === null) return
@@ -634,6 +769,23 @@ window.__ModuleLoader__.load({
         ? t('fetchFailed', { error: load.error })
         : null
 
+      // Hover highlights: which beats the hovered beat relates to (either
+      // direction), keyed by beat id with the relation type for coloring.
+      const relations = view === null ? [] : (view.relations ?? [])
+      const relatedTypes = new Map()
+      if (hoveredBeatId !== null) {
+        for (const rel of relations) {
+          if (rel.from.kind === 'beat' && rel.from.id === hoveredBeatId && rel.to.kind === 'beat'
+            && !relatedTypes.has(rel.to.id)) {
+            relatedTypes.set(rel.to.id, rel.type)
+          } else if (rel.to.kind === 'beat' && rel.to.id === hoveredBeatId && rel.from.kind === 'beat'
+            && !relatedTypes.has(rel.from.id)) {
+            relatedTypes.set(rel.from.id, rel.type)
+          }
+        }
+      }
+      const hoverLegendTypes = [...new Set([...relatedTypes.values()])]
+
       let body
       if (load.status === 'no-session') {
         body = h('div', { className: 'pc-empty' },
@@ -670,7 +822,15 @@ window.__ModuleLoader__.load({
             now,
             relations: view.relations ?? [],
             labelForRef,
-          })))
+            hoveredBeatId,
+            onHoverBeat: setHoveredBeatId,
+            relatedTypes,
+          })),
+          hoverLegendTypes.length === 0 ? null : h('div', { className: 'pc-hover-legend', 'aria-hidden': true },
+            hoverLegendTypes.map(type => h('span', { className: 'pc-legend-item', key: type },
+              h('svg', { className: 'pc-legend-sample', viewBox: '0 0 28 8', width: 28, height: 8, 'aria-hidden': true },
+                h('path', { className: `pc-map-edge pc-map-edge-${type}`, d: 'M 1 4 H 27' })),
+              t(`rel.${type}`)))))
       }
 
       const footer = h('div', { className: 'pc-inner' },
@@ -709,6 +869,21 @@ window.__ModuleLoader__.load({
             onClick: () => api.openConversation(),
           }, t('openConversation'))))
 
+      // The cross-session list only matters once a poll has landed and there
+      // is at least one session with a tracker besides the one on screen.
+      const sessionsSection = load.status === 'ok' && sessionRows.length > 1
+        ? h(SessionsList, {
+          t,
+          rows: sessionRows,
+          titles,
+          currentSessionId: sessionId,
+          open: sessionsOpen,
+          now,
+          onToggle: () => setSessionsOpen(value => !value),
+          onJump: target => api.openSession(target),
+        })
+        : null
+
       return h('div', { className: 'pc-root' },
         h('style', { dangerouslySetInnerHTML: { __html: CSS } }),
         h('div', { className: 'pc-scroll' },
@@ -730,6 +905,7 @@ window.__ModuleLoader__.load({
                     onClick: () => setViewMode('map'),
                   }, t('view.map')))
                 : null),
+            sessionsSection,
             body)),
         h('div', { className: 'pc-footer' }, footer))
     }
@@ -741,6 +917,17 @@ window.__ModuleLoader__.load({
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           const body = await response.json()
           return body.view ?? null
+        },
+        async listSessions(signal) {
+          const response = await fetch(SESSIONS_PATH, { signal })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const body = await response.json()
+          return body.sessions ?? []
+        },
+        openSession(sessionId) {
+          // The workspace service owns session navigation; opening a session
+          // is how the panel jumps to another session's tracker.
+          ctx.get('uiWorkspace')?.openSession(sessionId)
         },
         async reset(sessionId) {
           const response = await fetch(RESET_PATH, {
@@ -764,7 +951,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'sessions', 'layout'],
+      inject: ['slots', 'locale', 'sessions', 'layout', 'uiWorkspace'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, dictionaries), 'progress-console: dictionaries')
         const t = ctx.locale.bind(NS)
