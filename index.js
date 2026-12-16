@@ -21,7 +21,7 @@ const RESET_PATH = '/progress-console/reset'
 const SESSIONS_PATH = '/progress-console/sessions'
 const MAX_BODY_BYTES = 4 * 1024
 const STATUS_VALUES = ['working', 'blocked', 'done']
-const ACTION_VALUES = ['update', 'reset']
+const ACTION_VALUES = ['update', 'inspect', 'reset']
 const RELATION_TYPES = [
   'related-to', 'caused-by', 'leads-to', 'blocks', 'depends-on', 'contradicts', 'part-of',
 ]
@@ -41,11 +41,11 @@ const TOOL_DESCRIPTION =
   + 'investigating, discover something, pivot, check another angle, finish a '
   + 'stage), not just at task boundaries. A `title` matching no existing '
   + 'track starts a new track; omit it to update the current (most recent) '
-  + 'one, or target a track with `track`. status \'blocked\' asks the user to '
+  + 'one for your agent, or target a track with `track`. status \'blocked\' asks the user to '
   + "steer; 'done' closes the track. Subagent reports land in the parent "
   + "session's console, attributed to the subagent. When a beat explains, "
   + 'contradicts, blocks, or continues an earlier beat or goal, declare the '
-  + 'link with `relations` so the mind map shows it.'
+  + 'link with `relations` so the mind map shows it. Use parent and dependsOn for durable goal links. inspect lists valid targets without posting.'
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -54,6 +54,8 @@ const OUTPUT_SCHEMA = {
     ok: { type: 'boolean', required: true },
     revision: { type: 'integer', required: true },
     beatId: { oneOf: [{ type: 'string' }, { type: 'null' }], required: true },
+    trackId: { oneOf: [{ type: 'string' }, { type: 'null' }], required: true },
+    board: { type: 'array', items: { type: 'string' }, required: true },
     dropped: { type: 'array', items: { type: 'string' }, required: true },
   },
 }
@@ -64,15 +66,12 @@ const OUTPUT_SCHEMA = {
  * frames the console and the reporting cadence for the model.
  */
 const PROGRESS_DIRECTIVE =
-  'The user follows long-running work through a live Progress console in the '
-  + 'sidebar — a complement to goals and todos for tasks whose output is too '
-  + 'fast to read. They steer from it as needed, or just stay informed. Keep '
-  + 'it comprehensive with frequent, cheap `progress` calls: a short phrase '
-  + 'each time you start investigating, discover, pivot, or finish. A new '
-  + '`title` starts a new track; subagent reports are attributed automatically. '
-  + 'Declare `relations` whenever the connection matters — a beat caused, '
-  + 'contradicts, blocks, or continues an earlier one, or two goals share a '
-  + 'root cause — the mind map draws the edges.'
+  'You run the Progress board; the operator only steers exceptions. For multi-step work start one outcome (title). '
+  + 'Open a few deliverables under it, not a track per beat. Example: title="Render", parent="City", dependsOn=["Build"]. '
+  + 'Reuse track="Render" for short beats at discovery, handoff, repair and verification. Link findings with '
+  + 'relations:[{type:"caused-by",to:"Build"}]. Use action="inspect" after resuming. Correct dropped links. '
+  + 'Mark finished deliverables done, blocked only for real blockers; keep the outcome open until verified. '
+  + 'Subagents report to the assigned track. Do not ask the operator to organize or clear the board.'
 
 /** Durable record schemas; the domain validates every read and write. */
 const beatRecord = zod.object({
@@ -257,7 +256,7 @@ function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
    *   all, `mode === 'update'` creates an unnamed one.
    * In `'delete'` mode nothing is created and a non-matching title throws.
    */
-  function resolveTrack(state, args, mode) {
+  function resolveTrack(state, args, mode, agent = null) {
     if (typeof args.track === 'string' && args.track !== '') {
       const track = state.tracks.find(t => t.title === args.track || t.id === args.track)
       if (track === undefined) {
@@ -288,11 +287,22 @@ function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
       }
       const track = newTrack(cleaned, now())
       state.tracks.push(track)
+      if (!args.independent && args.parent === undefined && mode === 'update') {
+        const root = state.tracks.find(t => t !== track && t.status !== 'done'
+          && !state.relations.some(r => r.from.id === t.id && r.type === 'part-of'))
+        if (root) applyRelations(state, { kind: 'track', id: track.id }, [{ type: 'part-of', to: root.id }], [])
+      }
       return track
     }
     if (state.tracks.length === 0) return null
-    // >= so same-millisecond ties resolve to the later-created track (push
-    // order): a bare update right after starting a track targets the new one.
+    if (mode === 'update') {
+      let latest
+      for (const track of state.tracks) {
+        const beat = track.beats.find(b => b.agent === agent)
+        if (beat && (!latest || beat.at >= latest.at)) latest = { track, at: beat.at }
+      }
+      if (latest) return latest.track
+    }
     return state.tracks.reduce((a, b) => (b.updatedAt >= a.updatedAt ? b : a))
   }
 
@@ -325,6 +335,25 @@ function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
         dropped.push(`no beat or track matching ${JSON.stringify(spec?.to ?? '')}`)
         continue
       }
+      if (to.id === fromRef.id) {
+        dropped.push(`self-link to ${spec.to}`)
+        continue
+      }
+      if (fromRef.kind === 'track' && to.kind === 'track' && ['part-of', 'depends-on'].includes(type)) {
+        const seen = new Set()
+        const reachesSource = id => {
+          if (seen.has(id)) return false
+          seen.add(id)
+          return id === fromRef.id || state.relations.some(r =>
+            r.type === type && r.from.id === id && reachesSource(r.to.id))
+        }
+        if (reachesSource(to.id)) {
+          dropped.push(`cycle: ${type} ${spec.to}`)
+          continue
+        }
+        if (type === 'part-of') state.relations = state.relations.filter(r =>
+          r.from.id !== fromRef.id || r.type !== type || r.to.id === to.id)
+      }
       const duplicate = state.relations.some(existing =>
         existing.from.kind === fromRef.kind && existing.from.id === fromRef.id
         && existing.to.kind === to.kind && existing.to.id === to.id
@@ -338,6 +367,18 @@ function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
         note: spec?.note === undefined ? null : cleanText(spec.note, 200),
         at: now(),
       })
+    }
+  }
+
+  function linkGoals(state, track, patch, dropped) {
+    const goals = (patch.dependsOn ?? []).map(to => ({ type: 'depends-on', to }))
+    if (patch.parent) goals.push({ type: 'part-of', to: patch.parent })
+    for (const goal of goals) {
+      if (resolveRelationTarget(state, goal.to)?.kind !== 'track') {
+        dropped.push(`unknown goal ${goal.to}`)
+      } else {
+        applyRelations(state, { kind: 'track', id: track.id }, [goal], dropped)
+      }
     }
   }
 
@@ -367,9 +408,10 @@ function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
       state.tracks.push(track)
     }
     const dropped = []
+    linkGoals(state, track, patch, dropped)
     const hasContent = patch.phase !== undefined || patch.percent !== undefined
       || patch.status !== undefined || patch.note !== undefined || patch.title !== undefined
-    const hasRelations = Array.isArray(patch.relations) && patch.relations.length > 0
+    const hasRelations = patch.relations?.length || patch.parent || patch.dependsOn?.length
 
     let beatId = null
     if (!hasRelations || hasContent) {
@@ -379,6 +421,7 @@ function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
       if (patch.percent !== undefined) track.percent = cleanPercent(patch.percent)
       if (patch.status !== undefined) track.status = patch.status
       track.updatedAt = now()
+      const previous = track.beats[0]
       track.beatSeq += 1
       const beat = {
         id: randomUUID(),
@@ -393,6 +436,9 @@ function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
       track.beats.unshift(beat)
       capBeats(state, track)
       beatId = beat.id
+      if (!hasRelations && previous?.agent === 'Art Director' && track.beats.includes(previous)) {
+        applyRelations(state, { kind: 'beat', id: beatId }, [{ type: 'related-to', to: previous.id }], dropped)
+      }
     } else {
       // Relations-only call: no beat, no revision bump; edges originate from
       // the current goal.
@@ -414,12 +460,13 @@ function createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink) {
    */
   function addAttributedBeat(sessionId, agentName, patch) {
     const state = ensure(sessionId)
-    let track = resolveTrack(state, patch, 'update')
+    let track = resolveTrack(state, patch, 'update', agentName)
     if (track === null) {
       track = newTrack(null, now())
       state.tracks.push(track)
     }
     const dropped = []
+    linkGoals(state, track, patch, dropped)
     track.updatedAt = now()
     track.beatSeq += 1
     // Omitted fields become null: the record schema admits string|null, not
@@ -607,6 +654,44 @@ export async function apply(ctx, config) {
   }
   const store = createConsoleStore(beatCap, maxTrackedSessions, maxTracks, sink)
 
+  ctx.on('progress-console/report', ({ sessionId, agent, ...patch }) => {
+    const current = store.view(sessionId)?.tracks.find(t => t.title === patch.title)
+    const latest = current?.beats[0]
+    if (latest && beatCap > 1) patch.relations = [{ type: 'related-to', to: latest.id }]
+    const result = store.addAttributedBeat(sessionId, agent, patch)
+    return { trackId: result.track.id, beatId: result.beatId, dropped: result.dropped }
+  })
+
+  function boardView(sessionId) {
+    const view = store.view(sessionId)
+    const review = ctx.bail('art-director/state', sessionId)
+    if (!review) return view
+    const outcome = view?.tracks.find(t => t.id === review.trackId)
+    if (outcome) {
+      if (!['accepted', 'override'].includes(review.status)) {
+        outcome.status = ['incomplete', 'stopped'].includes(review.status) || outcome.status === 'blocked'
+          ? 'blocked' : 'working'
+        if (outcome.percent === 100) outcome.percent = null
+      }
+      if (!outcome.phase || outcome.beats[0]?.agent === 'Art Director') {
+        outcome.phase = outcome.beats[0]?.phase ?? review.title
+        outcome.note = null
+      }
+    }
+    return { sessionId, tracks: [], relations: [], ...view, review }
+  }
+
+  function response(sessionId, result) {
+    const view = boardView(sessionId)
+    const board = (view?.tracks ?? []).map(track => {
+      const links = view.relations.filter(r => r.from.id === track.id && r.to.kind === 'track')
+        .map(r => `${r.type} ${view.tracks.find(t => t.id === r.to.id)?.title ?? r.to.id}`)
+      return [track.title ?? track.id, track.status, ...links].join(' | ')
+    })
+    return { ok: !result?.dropped.length, revision: result?.track.revision ?? 0,
+      trackId: result?.track.id ?? null, beatId: result?.beatId ?? null, dropped: result?.dropped ?? [], board }
+  }
+
   // Hydrate from disk, then bring the store back under the LRU cap.
   for (const [sessionId, record] of table.entries()) store.hydrate(sessionId, record)
   store.trim()
@@ -638,7 +723,7 @@ export async function apply(ctx, config) {
       action: {
         type: 'string',
         enum: ACTION_VALUES,
-        description: "'reset' deletes the targeted track (or the current one when untargeted); subagent resets are ignored. Defaults to 'update'.",
+        description: "'inspect' lists goals and connections. 'reset' deletes a track. Default: update.",
       },
       title: {
         type: 'string',
@@ -648,6 +733,9 @@ export async function apply(ctx, config) {
         type: 'string',
         description: 'Target an existing track by exact title or id; defaults to the current (most recently updated) track.',
       },
+      parent: { type: 'string', description: 'Parent goal title. New goals otherwise join the oldest open root.' },
+      independent: { type: 'boolean', description: 'Start a separate unrelated root, without automatic grouping.' },
+      dependsOn: { type: 'array', items: { type: 'string' }, description: 'Existing prerequisite goal titles, e.g. ["Build"]. Links persist when beats expire.' },
       phase: {
         type: 'string',
         description: 'Short present-tense label of what you are doing right now, e.g. "Checking how the parser handles comments".',
@@ -715,18 +803,15 @@ export async function apply(ctx, config) {
         attribution = null
       }
 
-      if (attribution !== null) {
-        // A subagent must never clear tracks; reset is a no-op.
-        if (args.action === 'reset') return { ok: true, revision: 0, beatId: null, dropped: [] }
-        const { track, beatId, dropped } = store.addAttributedBeat(rootSessionId, attribution, args)
-        return { ok: true, revision: track.revision, beatId, dropped }
-      }
+      if (args.action === 'inspect') return response(rootSessionId)
       if (args.action === 'reset') {
+        if (attribution !== null) throw new Error('Only the main agent can reset a goal')
         store.dropTrack(sessionId, args)
-        return { ok: true, revision: 0, beatId: null, dropped: [] }
+        return response(sessionId)
       }
-      const { track, beatId, dropped } = store.update(sessionId, args)
-      return { ok: true, revision: track.revision, beatId, dropped }
+      const result = attribution === null ? store.update(sessionId, args)
+        : store.addAttributedBeat(rootSessionId, attribution, args)
+      return response(rootSessionId, result)
     },
   }))
 
@@ -745,7 +830,7 @@ export async function apply(ctx, config) {
       const url = new URL(String(req.url), 'http://localhost')
       const sessionId = url.searchParams.get('sessionId')
       sendJson(res, 200, {
-        view: sessionId === null ? null : store.view(sessionId),
+        view: sessionId === null ? null : boardView(sessionId),
         now: Date.now(),
       })
     },

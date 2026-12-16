@@ -57,6 +57,24 @@ window.__ModuleLoader__.load({
         percentAria: 'Progress',
         'view.group': 'Console view',
         'view.beats': 'Beats',
+        'view.board': 'Board',
+        'board.goals': 'Goals',
+        'board.links': 'Links',
+        'board.focus': 'Steering: {title}',
+        'board.all': 'Whole session',
+        'board.steer': 'Steer here',
+        'review.label': 'Art Director',
+        'review.round': 'Round {n}/{total}',
+        'review.stop': 'Stop reviews',
+        'review.accept': 'Override & accept',
+        'review.confirm': 'Confirm?',
+        'review.awaiting': 'Awaiting frames',
+        'review.reviewing': 'Reviewing',
+        'review.revise': 'Rework',
+        'review.accepted': 'Accepted',
+        'review.incomplete': 'Incomplete',
+        'review.override': 'Operator accepted',
+        'review.stopped': 'Stopped',
         'view.map': 'Map',
         'map.aria': 'Mind map of the progress tracks and their beats',
         'map.hierarchy': 'track → beats',
@@ -109,6 +127,24 @@ window.__ModuleLoader__.load({
         percentAria: 'Progreso',
         'view.group': 'Vista de la consola',
         'view.beats': 'Hitos',
+        'view.board': 'Tablero',
+        'board.goals': 'Objetivos',
+        'board.links': 'Enlaces',
+        'board.focus': 'Orientar: {title}',
+        'board.all': 'Toda la sesión',
+        'board.steer': 'Orientar aquí',
+        'review.label': 'Dirección de arte',
+        'review.round': 'Ronda {n}/{total}',
+        'review.stop': 'Detener revisiones',
+        'review.accept': 'Aceptar manualmente',
+        'review.confirm': '¿Confirmar?',
+        'review.awaiting': 'Faltan capturas',
+        'review.reviewing': 'Revisando',
+        'review.revise': 'Revisar',
+        'review.accepted': 'Aceptado',
+        'review.incomplete': 'Incompleto',
+        'review.override': 'Aceptado manualmente',
+        'review.stopped': 'Detenido',
         'view.map': 'Mapa',
         'map.aria': 'Mapa mental de las pistas de progreso y sus hitos',
         'map.hierarchy': 'pista → hitos',
@@ -164,6 +200,24 @@ window.__ModuleLoader__.load({
         'view.map': '导图',
         'map.aria': '进度轨道及其里程碑的思维导图',
         'map.hierarchy': '轨道 → 里程碑',
+        'view.board': '看板',
+        'board.goals': '目标',
+        'board.links': '关联',
+        'board.focus': '引导：{title}',
+        'board.all': '整个会话',
+        'board.steer': '引导此项',
+        'review.label': '美术总监',
+        'review.round': '第 {n}/{total} 轮',
+        'review.stop': '停止评审',
+        'review.accept': '手动通过',
+        'review.confirm': '确认？',
+        'review.awaiting': '等待截图',
+        'review.reviewing': '评审中',
+        'review.revise': '需修改',
+        'review.accepted': '通过',
+        'review.incomplete': '未完成',
+        'review.override': '手动通过',
+        'review.stopped': '已停止',
         untitled: '未命名轨道',
         'rel.related-to': '关联',
         'rel.caused-by': '由…引起',
@@ -291,6 +345,39 @@ window.__ModuleLoader__.load({
 .pc-session-age { flex: none; font-size: 11px; color: var(--dsw-alias-label-secondary); }
 .pc-beat-relations { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 2px; }
 .pc-beat-relation { font-size: 11px; color: var(--dsw-alias-label-secondary); border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; padding: 0 6px; background: var(--dsw-alias-bg-layer-2); }
+.pc-root { padding: 14px clamp(10px, 3%, 24px); overflow-wrap: anywhere; }
+.pc-root .pc-head { flex-wrap: wrap; gap: 8px; }
+.pc-scroll { scrollbar-gutter: stable; }
+.pc-root button:focus-visible, .pc-root summary:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.pc-counts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin: 14px 0; }
+.pc-counts div { padding: 8px; font-size: 11px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); border-radius: 9px; }
+.pc-counts strong { display: block; color: var(--dsw-alias-label-primary); font-size: 19px; font-variant-numeric: tabular-nums; }
+.pc-pipeline { list-style: none; margin: 0; padding: 0; }
+.pc-pipeline .pc-pipeline { margin-left: 12px; border-left: 1px solid var(--dsw-alias-border-l2); padding-left: 12px; }
+.pc-node { position: relative; margin: 9px 0; border: 1px solid var(--dsw-alias-border-l2); border-left: 3px solid var(--dsw-alias-brand-primary); border-radius: 10px; padding: 12px; background: var(--dsw-alias-bg-layer-1); }
+.pc-pipeline .pc-pipeline .pc-node:before { content: ""; position: absolute; top: 22px; left: -15px; width: 12px; border-top: 1px solid var(--dsw-alias-border-l2); }
+.pc-node-done { border-left-color: var(--dsw-alias-state-success-primary); }
+.pc-node-blocked { border-left-color: var(--dsw-alias-state-warn-primary); }
+.pc-node .pc-title { flex: 1 1 120px; margin: 0; font-size: 15px; }
+.pc-node .pc-meta { margin: 0; align-items: center; gap: 6px; }
+.pc-node .pc-beat-relations { margin-top: 6px; }
+.pc-node .pc-note { line-height: 1.5; margin: 6px 0; }
+.pc-node .pc-bar { margin: 8px 0; height: 4px; }
+.pc-node details { font-size: 12px; margin-top: 8px; }
+.pc-node summary { cursor: pointer; color: var(--dsw-alias-label-secondary); padding: 3px; }
+.pc-node summary:hover, .pc-link:hover { color: var(--dsw-alias-label-primary); }
+.pc-link { font: inherit; font-size: 12px; border: none; padding: 3px; cursor: pointer; color: var(--dsw-alias-brand-primary); background: none; }
+.pc-review { background: var(--dsw-alias-bg-layer-2); border-left-width: 3px; }
+.pc-review .pc-score { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pc-review .pc-actions, .pc-actions { flex-wrap: wrap; }
+.pc-review .pc-beat-relation { background: var(--dsw-alias-bg-layer-1); }
+.pc-root .pc-steer button[type=submit]:enabled { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.pc-root .pc-beat-agent { max-width: 100%; }
+.pc-root .pc-footer { margin-top: 6px; }
+.pc-root .pc-notice:empty { display: none; }
+.pc-root .pc-scroll .pc-inner > .pc-head { margin-bottom: 10px; }
+.pc-root .pc-map { min-width: 520px; }
+.pc-map-scroll { overflow-x: auto; }
 @keyframes pc-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes pc-shimmer { 0% { transform: translateX(-110%); } 100% { transform: translateX(320%); } }
 @keyframes pc-beat-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
@@ -598,6 +685,93 @@ window.__ModuleLoader__.load({
             }))) : null)
     }
 
+    function ReviewCard({ t, review, onControl }) {
+      const [confirm, setConfirm] = useState(null)
+      const [busy, setBusy] = useState(false)
+      useEffect(() => {
+        if (!confirm) return
+        const timer = setTimeout(() => setConfirm(null), 4000)
+        return () => clearTimeout(timer)
+      }, [confirm])
+      const { history, status } = review
+      const active = ['awaiting', 'reviewing', 'revise'].includes(status)
+      const tone = ['accepted', 'override'].includes(status) ? 'done'
+        : ['awaiting', 'reviewing'].includes(status) ? 'working' : 'blocked'
+      const last = history.at(-1)
+      return h('section', { className: `pc-node pc-review pc-node-${tone}` },
+        h('div', { className: 'pc-head' },
+          h('strong', null, t('review.label')),
+          h('span', { className: `pc-pill pc-pill-${tone}` }, t(`review.${status}`))),
+        h('div', { className: 'pc-head' },
+          h('span', { className: 'pc-meta' }, t('review.round', {
+            n: history.length + Number(status === 'reviewing'), total: review.limit,
+          })),
+          last ? h('span', { className: 'pc-score' }, `${last.score}/100`) : null),
+        h('p', { className: 'pc-note' }, review.reason),
+        h('div', { className: 'pc-beat-relations' }, review.views.map(view =>
+          h('span', { key: view, className: 'pc-beat-relation' }, view))),
+        history.map((round, i) => h('details', { key: round.at },
+          h('summary', null, `#${i + 1} · ${round.verdict} · ${round.score}/100 · ${formatClock(round.at)}`),
+          h('p', null, round.summary),
+          h('div', { className: 'pc-beat-relations' }, Object.entries(round.report?.scores ?? {}).map(([key, score]) =>
+            h('span', { className: 'pc-beat-relation', key }, `${key} ${score}/10`))),
+          Object.entries(round.report?.observations ?? {}).map(([view, text]) =>
+            h('p', { key: view }, h('strong', null, `${view} · `), text)),
+          h('p', null, round.report?.comparison),
+          h('p', null, round.report?.preserve))),
+        active ? h('div', { className: 'pc-actions' }, ['stop', 'accept'].map(action => h('button', {
+          type: 'button', className: 'pc-btn', key: action, disabled: busy,
+          onClick: async () => {
+            if (confirm !== action) return setConfirm(action)
+            setBusy(true)
+            try { await onControl(action) } finally { setBusy(false); setConfirm(null) }
+          },
+        }, t(confirm === action ? 'review.confirm' : `review.${action}`)))) : null)
+    }
+
+    function Board({ tracks, relations, t, labelForRef, now, onFocus }) {
+      const parents = new Map(relations.filter(r => r.type === 'part-of'
+        && r.from.kind === 'track' && r.to.kind === 'track').map(r => [r.from.id, r.to.id]))
+      const ordered = [...tracks].sort((a, b) => a.startedAt - b.startedAt)
+      const seen = new Set()
+      function branch(track) {
+        if (seen.has(track.id)) return null
+        seen.add(track.id)
+        const children = ordered.filter(child => parents.get(child.id) === track.id)
+        const latest = track.beats[0]
+        const links = relations.filter(r => r.from.id === track.id && r.type !== 'part-of')
+        return h('li', { key: track.id },
+          h('section', { className: `pc-node pc-node-${track.status}` },
+            h('div', { className: 'pc-head' },
+              h('h3', { className: 'pc-title' }, track.title ?? t('untitled')),
+              h(StatusPill, { t, status: track.status })),
+            h('p', { className: 'pc-note' }, latest?.phase ?? track.phase ?? t('phaseNone')),
+            latest?.note ? h('p', { className: 'pc-note' }, latest.note) : null,
+            track.percent === null ? null : h('div', { className: 'pc-bar' },
+              h('div', { className: 'pc-bar-fill', style: { width: `${track.percent}%` } })),
+            h('div', { className: 'pc-head' },
+              h('div', { className: 'pc-meta' },
+                latest?.agent ? h('span', { className: 'pc-beat-agent' }, latest.agent) : null,
+                track.percent === null ? null : `${track.percent}% · `,
+                t('updated', { time: formatAge(t, track.updatedAt, now) })),
+              h('button', { className: 'pc-link', type: 'button', onClick: () => onFocus(track.id) }, t('board.steer'))),
+            h(RelationChips, { t, relations: links, labelForRef }),
+            track.beats.length ? h('details', null,
+              h('summary', null, `${t('beats')} · ${track.beats.length}`),
+              h('ul', { className: 'pc-beats' }, track.beats.map(beat =>
+                h('li', { className: 'pc-beat', key: beat.id },
+                  h('span', { className: 'pc-beat-time' }, formatClock(beat.at)),
+                  beat.agent ? h('span', { className: 'pc-beat-agent' }, beat.agent) : null,
+                  beat.phase,
+                  beat.note ? h('span', { className: 'pc-beat-note' }, beat.note) : null,
+                  h(RelationChips, { t, labelForRef, relations: relations.filter(r => r.from.id === beat.id) }))))) : null),
+          children.length ? h('ul', { className: 'pc-pipeline' }, children.map(branch)) : null)
+      }
+      return h('ul', { className: 'pc-pipeline' },
+        ordered.filter(track => !parents.has(track.id)).map(branch),
+        ordered.filter(track => !seen.has(track.id)).map(branch))
+    }
+
     function PanelPage(props) {
       const { t, useSessions, api } = props
       const sessionId = useSessions === undefined
@@ -615,7 +789,8 @@ window.__ModuleLoader__.load({
       const [clearing, setClearing] = useState(false)
       const [confirmingClear, setConfirmingClear] = useState(false)
       const [notice, setNotice] = useState(null)
-      const [viewMode, setViewMode] = useState('list')
+      const [viewMode, setViewMode] = useState('board')
+      const [focus, setFocus] = useState(null)
       const [sessionRows, setSessionRows] = useState([])
       const [sessionsOpen, setSessionsOpen] = useState(false)
       const [hoveredBeatId, setHoveredBeatId] = useState(null)
@@ -637,6 +812,7 @@ window.__ModuleLoader__.load({
       // steering box retargets silently when the conversation switches.
       useEffect(() => {
         setDraft('')
+        setFocus(null)
         setNotice(null)
         setConfirmingClear(false)
         setHoveredBeatId(null)
@@ -711,7 +887,7 @@ window.__ModuleLoader__.load({
         if (text === '' || sessionId === undefined || sending) return
         setSending(true)
         try {
-          await api.sendGuidance(sessionId, text)
+          await api.sendGuidance(sessionId, focused ? `[${focused.title ?? focused.id}] ${text}` : text)
           setDraft('')
           setNotice({ kind: 'ok', text: t('notice.sent') })
         } catch (error) {
@@ -750,6 +926,16 @@ window.__ModuleLoader__.load({
 
       const mismatched = fetched !== null && fetched.sessionId !== sessionId
       const tracks = view === null ? [] : view.tracks
+      const focused = tracks.find(track => track.id === focus)
+      const control = async action => {
+        try {
+          await api.control(sessionId, view.review.id, action)
+          const next = await api.getState(sessionId)
+          setLoad(previous => previous.view?.sessionId === sessionId ? { status: 'ok', view: next, error: null } : previous)
+        } catch (error) {
+          setNotice({ kind: 'error', text: t('fetchFailed', { error: String(error.message ?? error) }) })
+        }
+      }
       const hasContent = tracks.length > 0
       // Human label for a relation endpoint: goal title, or the beat's phase.
       const labelForRef = ref => {
@@ -804,8 +990,12 @@ window.__ModuleLoader__.load({
       } else if (viewMode === 'map') {
         body = h('div', null,
           errorText === null ? null : h('p', { className: 'pc-stale' }, errorText),
-          h(MindMap, { t, tracks, relations: view.relations ?? [], labelForRef }),
+          h('div', { className: 'pc-map-scroll' }, h(MindMap, { t, tracks, relations, labelForRef })),
           h(MapLegend, { t }))
+      } else if (viewMode === 'board') {
+        body = h('div', null,
+          errorText ? h('p', { className: 'pc-stale' }, errorText) : null,
+          h(Board, { tracks, relations, t, labelForRef, now, onFocus: setFocus }))
       } else {
         const first = tracks[0]
         const stale = first.status === 'working' && load.status !== 'error' && now - first.updatedAt > STALE_MS
@@ -834,6 +1024,9 @@ window.__ModuleLoader__.load({
       }
 
       const footer = h('div', { className: 'pc-inner' },
+        focused ? h('div', { className: 'pc-head' },
+          h('span', { className: 'pc-kicker' }, t('board.focus', { title: focused.title ?? t('untitled') })),
+          h('button', { type: 'button', className: 'pc-link', onClick: () => setFocus(null) }, t('board.all'))) : null,
         h('div', {
           className: notice !== null && notice.kind === 'error' ? 'pc-notice pc-notice-error' : 'pc-notice',
           role: 'status',
@@ -893,6 +1086,10 @@ window.__ModuleLoader__.load({
               hasContent
                 ? h('div', { className: 'pc-viewtoggle', role: 'group', 'aria-label': t('view.group') },
                   h('button', {
+                    type: 'button', className: 'pc-viewtoggle-btn',
+                    'aria-pressed': viewMode === 'board', onClick: () => setViewMode('board'),
+                  }, t('view.board')),
+                  h('button', {
                     type: 'button',
                     className: 'pc-viewtoggle-btn',
                     'aria-pressed': viewMode === 'list',
@@ -906,12 +1103,24 @@ window.__ModuleLoader__.load({
                   }, t('view.map')))
                 : null),
             sessionsSection,
+            hasContent ? h('div', { className: 'pc-counts' }, [
+              ['board.goals', tracks.length], ['status.done', tracks.filter(track => track.status === 'done').length],
+              ['status.blocked', tracks.filter(track => track.status === 'blocked').length], ['board.links', relations.length],
+            ].map(([label, n]) => h('div', { key: label }, h('strong', null, n), t(label)))) : null,
+            view?.review ? h(ReviewCard, { key: `${view.review.id}-${view.review.status}-${view.review.history.length}`, t, review: view.review, onControl: control }) : null,
             body)),
         h('div', { className: 'pc-footer' }, footer))
     }
 
     function buildApi(ctx) {
       return {
+        async control(sessionId, run, action) {
+          const query = new URLSearchParams({ sessionId, run, action })
+          const response = await fetch(`/art-director/control?${query}`, {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+          })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        },
         async getState(sessionId, signal) {
           const response = await fetch(`${STATE_PATH}?sessionId=${encodeURIComponent(sessionId)}`, { signal })
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
